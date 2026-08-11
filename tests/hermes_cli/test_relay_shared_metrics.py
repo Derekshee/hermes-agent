@@ -1422,10 +1422,15 @@ def test_concurrent_due_exports_create_one_daily_package(tmp_path):
 def test_concurrent_model_call_updates_are_transactional(tmp_path):
     database_path = tmp_path / "metrics.sqlite3"
     outbox_directory = tmp_path / "outbox"
-    SharedMetricsStore(database_path, outbox_directory)
+    # Generous busy timeout: this test asserts concurrency correctness (no
+    # lost updates), not latency. Under a fully-saturated 160-way parallel
+    # test box, the 250ms production default can be exceeded and the write
+    # raises "database is locked" (observed flake). 10s is far beyond any
+    # realistic two-thread contention while still failing on a real lockup.
+    SharedMetricsStore(database_path, outbox_directory, busy_timeout_ms=10_000)
 
     def record_calls(count: int) -> None:
-        store = SharedMetricsStore(database_path, outbox_directory)
+        store = SharedMetricsStore(database_path, outbox_directory, busy_timeout_ms=10_000)
         for _ in range(count):
             store.record_model_call(_dimensions(), _resource())
 
@@ -1434,7 +1439,7 @@ def test_concurrent_model_call_updates_are_transactional(tmp_path):
         for future in futures:
             future.result()
 
-    restarted = SharedMetricsStore(database_path, outbox_directory)
+    restarted = SharedMetricsStore(database_path, outbox_directory, busy_timeout_ms=10_000)
     assert restarted.counter_snapshot()[0]["value"] == 20
 
 

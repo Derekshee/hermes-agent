@@ -51,10 +51,15 @@ class SharedMetricsStore:
         self,
         database_path: Path | None = None,
         outbox_directory: Path | None = None,
+        busy_timeout_ms: int | None = None,
     ) -> None:
         root = get_hermes_home() / "telemetry" / "shared_metrics"
         self.database_path = database_path or root / "metrics.sqlite3"
         self.outbox_directory = outbox_directory or root / "outbox"
+        # Contention knob: production keeps the short default (metrics writes
+        # must never stall the agent for seconds); tests under heavy parallel
+        # load can raise it so concurrency assertions are deterministic.
+        self._busy_timeout_ms = busy_timeout_ms if busy_timeout_ms is not None else _BUSY_TIMEOUT_MS
         self._ensure_private_directory(self.database_path.parent)
         self._ensure_private_directory(self.outbox_directory)
         self._ensure_private_file(self.database_path)
@@ -267,8 +272,9 @@ class SharedMetricsStore:
     def _connection(
         self,
         *,
-        busy_timeout_ms: int = _BUSY_TIMEOUT_MS,
+        busy_timeout_ms: int | None = None,
     ) -> Iterator[sqlite3.Connection]:
+        busy_timeout_ms = busy_timeout_ms if busy_timeout_ms is not None else self._busy_timeout_ms
         connection = sqlite3.connect(
             self.database_path,
             timeout=busy_timeout_ms / 1000,

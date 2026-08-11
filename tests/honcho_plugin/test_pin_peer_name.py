@@ -16,6 +16,7 @@ chosen ``user_peer_id`` can be asserted without touching the network.
 
 import hashlib
 import json
+import os
 from unittest.mock import MagicMock
 
 
@@ -524,7 +525,14 @@ class TestPinTransition:
         cfg_path.write_text(json.dumps({"apiKey": "k", "peerName": "Igor", "pinPeerName": True}))
         sig_pinned = GatewayRunner._extract_cache_busting_config({"memory": {"provider": "honcho"}})
 
+        # The memo is keyed by (path, mtime_ns); two writes inside the same
+        # filesystem mtime tick collide and return the STALE first read.
+        # Force distinct mtimes deterministically (plain write_text races
+        # the tick — observed flake on ext4, same class as the mcp_serve
+        # EventBridge gate fix).
         cfg_path.write_text(json.dumps({"apiKey": "k", "peerName": "Igor", "pinPeerName": False}))
+        st = cfg_path.stat()
+        os.utime(cfg_path, (st.st_atime + 2, st.st_mtime + 2))
         sig_unpinned = GatewayRunner._extract_cache_busting_config({"memory": {"provider": "honcho"}})
 
         assert sig_pinned["honcho.pin_peer_name"] != sig_unpinned["honcho.pin_peer_name"]
