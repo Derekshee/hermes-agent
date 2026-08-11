@@ -3824,7 +3824,11 @@ def test_ws_orphan_reap_releases_resume_lock_before_slow_teardown(monkeypatch):
     thread.start()
     acquired = False
     try:
-        assert teardown_started.wait(timeout=1.0)
+        # Loose wall-clock bound: under 160-way parallel load the teardown
+        # thread can take >1s to start. 1.0s produced a load flake; the
+        # wait is event-based so a generous timeout still fails on a real
+        # deadlock (AGENTS.md: bounds >= 2s).
+        assert teardown_started.wait(timeout=5.0)
         assert "slow-orphan" not in server._sessions
         acquired = server._session_resume_lock.acquire(timeout=0.2)
         assert acquired, "orphan teardown kept the global resume lock held"

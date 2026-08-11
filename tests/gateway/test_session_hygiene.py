@@ -607,9 +607,11 @@ async def test_session_hygiene_timeout_continues_to_agent_and_sets_cooldown(monk
     assert result == "ok"
     # Loose wall-clock bound per flake policy: this asserts the handler did
     # NOT block on the hygiene-compression timeout path (which would take
-    # multiple seconds), not a precise latency. 0.15s missed by ~1-8ms on
-    # busy CI shards twice on 2026-07-23.
-    assert elapsed < 2.0
+    # many seconds — the compression ceiling is 600s), not a precise
+    # latency. 0.15s missed by ~1-8ms on busy CI shards twice on 2026-07-23;
+    # 2.0s still missed by ~1.6s under 160-way load on 2026-08-11. 10s sits
+    # between load noise and the regression signal (>= tens of seconds).
+    assert elapsed < 10.0
     assert worker_started.is_set()
     assert runner._run_agent.await_count == 1
     # Cooldown must be persisted to the state DB (survives restart, #74136),
