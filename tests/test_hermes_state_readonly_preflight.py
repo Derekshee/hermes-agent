@@ -33,6 +33,17 @@ pytestmark = [
     ),
 ]
 
+# SQLite builds affected by the WAL-reset bug (#69784) reset the -wal
+# sidecar on writer close even while a read-only holder is open — the
+# fixture premise ("committed frames live only in the -wal") cannot hold
+# there, and hermes_state deliberately switches such builds to
+# journal_mode=DELETE. The preflight WAL-sidecar paths are only
+# exercisable on fixed SQLite builds.
+_wal_sidecar = pytest.mark.skipif(
+    hermes_state.is_sqlite_wal_reset_vulnerable(),
+    reason="SQLite WAL-reset-vulnerable build: -wal sidecars cannot survive",
+)
+
 
 @pytest.fixture()
 def hermes_home(tmp_path, monkeypatch):
@@ -82,6 +93,7 @@ class TestRepairScope:
 
         assert os.access(db, os.W_OK)
 
+    @_wal_sidecar
     def test_repairs_readonly_sidecars(self, hermes_home):
         db = hermes_home / "state.db"
         _make_wal_db(db)
@@ -127,6 +139,7 @@ class TestRefusalOutsideScope:
         finally:
             os.chmod(db, 0o644)
 
+    @_wal_sidecar
     def test_wal_error_warns_against_deletion(self, hermes_home, tmp_path):
         outside = tmp_path / "elsewhere"
         outside.mkdir()

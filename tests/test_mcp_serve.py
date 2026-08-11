@@ -1335,7 +1335,12 @@ class TestEventBridgePollE2E:
             "id": 2, "role": "assistant", "content": "arrived after start",
             "timestamp": "2026-03-29T15:05:00",
         })
-        os.utime(db_path, None)  # bump mtime so the poll gate opens
+        # Bump mtime DETERMINISTICALLY so the poll gate opens. Plain
+        # os.utime(path, None) races the filesystem's mtime tick: when the
+        # test body runs inside one tick, the "new" mtime equals the
+        # baseline stat and the gate skips (observed flake on ext4).
+        st = db_path.stat()
+        os.utime(db_path, (st.st_atime + 2, st.st_mtime + 2))
         bridge._poll_once(DB())
         events = bridge.poll_events(after_cursor=0)["events"]
         assert len(events) == 1
@@ -1373,7 +1378,11 @@ class TestEventBridgePollE2E:
             "id": 1, "role": "user", "content": "hello after baseline",
             "timestamp": "2026-03-29T15:10:00",
         }]
-        os.utime(db_path, None)
+        # Same deterministic mtime bump as the sibling baseline test — plain
+        # utime(path, None) can land in the same filesystem tick as the
+        # baseline stat and leave the gate closed.
+        st = db_path.stat()
+        os.utime(db_path, (st.st_atime + 2, st.st_mtime + 2))
         bridge._poll_once(DB())
 
         events = bridge.poll_events(after_cursor=0)["events"]

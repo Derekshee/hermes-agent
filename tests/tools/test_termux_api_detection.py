@@ -158,6 +158,14 @@ class TestDetectAudioEnvironmentTermuxFallback:
     no longer see the misleading 'Termux:API Android app is not installed'
     warning when the package-manager probe is inconclusive."""
 
+    @pytest.fixture(autouse=True)
+    def _not_a_container(self, monkeypatch):
+        """The simulated Termux scenario is Android — never a container.
+        Mock the host's container detection so these tests stay hermetic
+        on containerized runners (mnemo runs in LXD); the real container
+        branch of detect_audio_environment has its own coverage."""
+        monkeypatch.setattr("hermes_constants.is_container", lambda: False)
+
     def test_inconclusive_probes_with_binary_does_not_emit_app_warning(
         self, monkeypatch
     ):

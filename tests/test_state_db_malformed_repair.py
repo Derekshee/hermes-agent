@@ -354,10 +354,14 @@ def test_repair_rebuilds_stale_btree_indexes(tmp_path):
 
     _corrupt_btree_index(db_path, "idx_messages_session")
 
-    # The real detector must see the real corruption...
+    # The real detector must see the real corruption. SQLite's
+    # integrity_check wording differs by version: 3.45.x reports
+    # "row N missing from index ...", newer builds "wrong # of entries
+    # in index ...". Assert the corruption class (the index), not the
+    # exact SQLite phrasing.
     reason = hermes_state._db_opens_cleanly(db_path)
     assert reason is not None
-    assert "wrong # of entries in index idx_messages_session" in reason
+    assert "idx_messages_session" in reason
 
     # ...and the real repair ladder must fix it via REINDEX.
     report = repair_state_db_schema(db_path)

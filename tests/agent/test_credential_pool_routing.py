@@ -377,6 +377,17 @@ class TestFailureAttribution:
         (hermes_home / "auth.json").write_text(
             json.dumps({"version": 1, "credential_pool": {"anthropic": entries}})
         )
+        import agent.credential_pool as _cp
+
+        # load_pool() auto-seeds entries from env vars and file-backed
+        # singletons (e.g. ANTHROPIC_API_KEY in the dev shell, the global
+        # auth fallback). These tests assert EXACT pool composition — an
+        # injected extra entry gives an unmatched-key rotation a target it
+        # shouldn't have — so the pool must contain only the entries the
+        # test defines.
+        monkeypatch.setattr(_cp, "_seed_from_env", lambda *a, **k: (False, set()))
+        monkeypatch.setattr(_cp, "_seed_from_singletons", lambda *a, **k: (False, set()))
+
         from agent.credential_pool import load_pool
 
         return load_pool("anthropic")
