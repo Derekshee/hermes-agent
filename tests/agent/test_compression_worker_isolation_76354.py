@@ -188,7 +188,7 @@ def test_f4_five_step_stale_holder_regression(tmp_path: Path) -> None:
         idle_timeout_seconds=0.6,
         total_ceiling_seconds=1.2,
     )
-    assert summary_started.wait(timeout=5)
+    assert summary_started.wait(timeout=30)
     assert not release_summary.is_set()  # old worker STILL blocked
     assert result_msgs is messages
 

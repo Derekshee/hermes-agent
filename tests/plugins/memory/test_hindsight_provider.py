@@ -616,7 +616,11 @@ class TestPrefetchServerRetainVisibility:
 
         provider.queue_prefetch("next turn query")
         if provider._prefetch_thread:
-            provider._prefetch_thread.join(timeout=5.0)
+            # Loose bound: thread startup + recall can exceed 5s under a
+            # fully-saturated 160-way parallel test box (observed flake —
+            # recall never ran, order == []). Event-free join: a generous
+            # timeout still fails on a genuinely stuck prefetch thread.
+            provider._prefetch_thread.join(timeout=15.0)
 
         # Recall ran, the op was polled to completion, and the pending set
         # was cleared (so a later prefetch won't re-poll it).

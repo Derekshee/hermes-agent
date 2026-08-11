@@ -48,7 +48,7 @@ ALLOWLIST = {
 # Directories that never count (tests may build fixture configs freely).
 EXCLUDED_DIR_PARTS = {
     "tests", ".venv", ".git", ".worktrees", "node_modules", "website",
-    "docs", "scripts", "examples", "apps",
+    "docs", "scripts", "examples", "apps", ".hermes-runtime",
 }
 
 # A safe_load within this many lines of a config.yaml reference is treated

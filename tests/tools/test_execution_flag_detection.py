@@ -72,7 +72,11 @@ def test_real_binaries_execute_leading_dash_program_payload(
     if needs_tty:
         argv = ["script", "-qec", shlex.join(argv), "/dev/null"]
 
-    subprocess.run(argv, input=input_text, text=True, capture_output=True, env=env, timeout=20)
+    # Generous bound: sort --buffer-size=1K with a shell compress-program is
+    # genuinely slow under a saturated 160-way parallel test box (observed
+    # 20s TimeoutExpired; the test proves reparse-safety, not latency). A
+    # generous timeout still fails on a real hang.
+    subprocess.run(argv, input=input_text, text=True, capture_output=True, env=env, timeout=60)
 
     assert marker.read_text() == "executed"
 
